@@ -11,6 +11,18 @@ SUPPORTED_SUFFIXES = TEXT_SUFFIXES | {
 }
 
 
+def _ocr_pdf_page(content: bytes, index: int, language: str) -> str:
+    """Render one scanned PDF page and OCR it with Tesseract."""
+    import pypdfium2 as pdfium
+    import pytesseract
+    pdf = pdfium.PdfDocument(content)
+    try:
+        bitmap = pdf[index].render(scale=2)
+        return pytesseract.image_to_string(bitmap.to_pil(), lang=language)
+    finally:
+        pdf.close()
+
+
 def extract_text(name: str, content: bytes, settings: Settings) -> str:
     if len(content) > settings.max_source_bytes:
         raise ValueError(f"source too large: {name}")
@@ -25,26 +37,22 @@ def extract_text(name: str, content: bytes, settings: Settings) -> str:
         doc = Document(io.BytesIO(content))
         return "\n".join(p.text for p in doc.paragraphs if p.text.strip())
     if suffix == ".pdf":
-        import pymupdf
-        pdf = pymupdf.open(stream=content, filetype="pdf")
-        try:
-            if len(pdf) > settings.max_pdf_pages:
-                raise ValueError("PDF exceeds configured page limit")
-            pages = []
-            for page in pdf:
-                text = page.get_text("text")
-                if len(text.strip()) < 20:
-                    try:
-                        text = page.get_text(textpage=page.get_textpage_ocr(
-                            language=settings.ocr_language))
-                    except Exception as exc:
-                        raise RuntimeError(
-                            "OCR failed; install Tesseract with language data, or check PDF"
-                        ) from exc
-                pages.append(text)
-            return "\n\n".join(pages)
-        finally:
-            pdf.close()
+        from pypdf import PdfReader
+        reader = PdfReader(io.BytesIO(content))
+        if len(reader.pages) > settings.max_pdf_pages:
+            raise ValueError("PDF exceeds configured page limit")
+        pages = []
+        for index, page in enumerate(reader.pages):
+            text = page.extract_text() or ""
+            if len(text.strip()) < 20:
+                try:
+                    text = _ocr_pdf_page(content, index, settings.ocr_language)
+                except Exception as exc:
+                    raise RuntimeError(
+                        "OCR failed; install Tesseract with language data, or check PDF"
+                    ) from exc
+            pages.append(text)
+        return "\n\n".join(pages)
     if suffix in {".png", ".jpg", ".jpeg", ".tif", ".tiff"}:
         import pytesseract
         from PIL import Image
