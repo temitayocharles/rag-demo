@@ -52,5 +52,5 @@ def test_demo_default_still_disables_llm_generation():
     settings = Settings(_env_file=None, demo_mode=True, store_backend="memory")
     with TestClient(create_app(settings)) as client:
         assert client.post("/v1/ask", json={
-            "query": "What does Tayoca do?", "knowledge_base": "tayoca"
+            "query": "What does Sample do?", "knowledge_base": "sample"
         }).status_code == 503

@@ -24,16 +24,16 @@ from rag_demo.service import RagService
 WRITE_TOOLS = frozenset({
     "ingest_document", "create_business_record", "trigger_workflow", "save_memory"
 })
-BUNDLED_SOURCE = "tayoca:public-knowledge"
+BUNDLED_SOURCE = "sample:public-knowledge"
 BUNDLED_PATH = (
-    Path(__file__).resolve().parents[2] / "knowledge" / "tayoca_public_demo_knowledge.md"
+    Path(__file__).resolve().parents[2] / "knowledge" / "sample_knowledge.md"
 )
 
 
 def _require_kb(knowledge: KnowledgeBases, settings: Settings, name: str) -> str:
     kb = knowledge.require(name)
-    if settings.demo_mode and kb != "tayoca":
-        raise ValueError("Public demo only exposes the tayoca knowledge base")
+    if settings.demo_mode and kb != "sample":
+        raise ValueError("Public demo only exposes the sample knowledge base")
     return kb
 
 
@@ -45,7 +45,7 @@ def create_mcp_gateway(
     durable = not settings.demo_mode and settings.store_backend == "sqlite"
     registry = McpDataStore(settings.sqlite_path) if durable else None
     mcp = MCPServer(
-        name="rag-demo",
+        name="rag-system",
         description="Scoped knowledge retrieval and approved business operations",
         version="0.4.0",
     )
@@ -55,17 +55,17 @@ def create_mcp_gateway(
             raise ValueError("Writes unavailable: a durable SQLite host is required")
         return registry
 
-    @mcp.tool(description="List configured knowledge bases. The public demo only exposes Tayoca.")
+    @mcp.tool(description="List configured knowledge bases. The public demo only exposes Sample.")
     def list_knowledge_bases() -> dict:
         if settings.demo_mode:
             return {"knowledge_bases": [
-                item for item in knowledge.summary() if item["name"] == "tayoca"
+                item for item in knowledge.summary() if item["name"] == "sample"
             ]}
         return {"knowledge_bases": knowledge.summary()}
 
     @mcp.tool(description="Search an authorized knowledge base, returning scored source chunks.")
     async def search_knowledge(
-        query: str, knowledge_base: str = "tayoca", top_k: int = 5,
+        query: str, knowledge_base: str = "sample", top_k: int = 5,
     ) -> dict:
         if not 1 <= len(query) <= 4000 or not 1 <= top_k <= 20:
             raise ValueError("Invalid query or top_k")
@@ -75,7 +75,7 @@ def create_mcp_gateway(
 
     @mcp.tool(description="Answer from retrieved evidence, only if an LLM is configured.")
     async def ask_knowledge(
-        query: str, knowledge_base: str = "tayoca", top_k: int = 5,
+        query: str, knowledge_base: str = "sample", top_k: int = 5,
     ) -> dict:
         if not 1 <= len(query) <= 4000 or not 1 <= top_k <= 20:
             raise ValueError("Invalid query or top_k")
@@ -90,9 +90,9 @@ def create_mcp_gateway(
                             for h in hits]}
 
     @mcp.tool(description="Retrieve a known document by source ID and knowledge-base scope.")
-    def get_document(source_id: str, knowledge_base: str = "tayoca") -> dict:
+    def get_document(source_id: str, knowledge_base: str = "sample") -> dict:
         kb = _require_kb(knowledge, settings, knowledge_base)
-        if source_id == BUNDLED_SOURCE and kb == "tayoca":
+        if source_id == BUNDLED_SOURCE and kb == "sample":
             return {"found": True, "source_id": source_id, "knowledge_base": kb,
                     "text": BUNDLED_PATH.read_text(encoding="utf-8"),
                     "metadata": {"origin": "bundled-public-document", "safe_to_share": True}}
@@ -100,12 +100,12 @@ def create_mcp_gateway(
         return {"found": bool(record), "document": record}
 
     @mcp.tool(description="Return verified provenance for a known source.")
-    def get_source_metadata(source_id: str, knowledge_base: str = "tayoca") -> dict:
+    def get_source_metadata(source_id: str, knowledge_base: str = "sample") -> dict:
         kb = _require_kb(knowledge, settings, knowledge_base)
-        if kb == "tayoca" and source_id == BUNDLED_SOURCE:
+        if kb == "sample" and source_id == BUNDLED_SOURCE:
             return {"found": True, "source_id": source_id, "knowledge_base": kb,
                     "origin": "bundled-public-document",
-                    "source_url": "deployment.example.invalid/", "safe_to_share": True}
+                    "source_url": "https://example.invalid/", "safe_to_share": True}
         record = registry.get_document(kb, source_id) if registry else None
         if record:
             return {"found": True, "source_id": source_id, "knowledge_base": kb,
@@ -189,7 +189,7 @@ def create_mcp_gateway(
         max_request_body_size=131072,
         transport_security=TransportSecuritySettings(
             allowed_hosts=[
-                "localhost:*", "127.0.0.1:*", "testserver", "deployment.example.invalid",
+                "localhost:*", "127.0.0.1:*", "testserver",
                 "*.deployment.example.invalid",
             ],
         ),

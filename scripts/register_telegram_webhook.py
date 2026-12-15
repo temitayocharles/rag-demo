@@ -35,5 +35,5 @@ async def register(base_url: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("origin", help="e.g. deployment.example.invalid")
+    parser.add_argument("origin", help="e.g. https://rag-system.example.invalid")
     asyncio.run(register(parser.parse_args().origin))

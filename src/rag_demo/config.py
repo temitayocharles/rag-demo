@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = None
     telegram_auto_register: bool = True
     telegram_force_register: bool = False
-    telegram_webhook_origin: str = "deployment.example.invalid"
+    telegram_webhook_origin: str | None = None
     mcp_read_token: str | None = None
     mcp_write_token: str | None = None
     mcp_workflow_url: str | None = None
@@ -82,7 +82,7 @@ class Settings(BaseSettings):
             validate_api_url(self.mcp_workflow_url, "RAG_MCP_WORKFLOW_URL")
         if self.mcp_workflow_secret and len(self.mcp_workflow_secret) < 32:
             raise ValueError("RAG_MCP_WORKFLOW_SECRET must be at least 32 characters")
-        if self.telegram_auto_register and self.telegram_bot_token:
+        if self.telegram_webhook_origin:
             validate_api_url(self.telegram_webhook_origin, "RAG_TELEGRAM_WEBHOOK_ORIGIN")
         if self.telegram_chat_id and not (
             self.telegram_chat_id.removeprefix("-").isdigit()

@@ -18,7 +18,7 @@ def _faq_entries(document: str) -> dict[str, str]:
 
 
 def _format_answer(answer: str) -> str:
-    return f"{answer}\n\nSource: deployment.example.invalid/ (public knowledge)"
+    return f"{answer}\n\nSource: bundled synthetic sample knowledge"
 
 
 def resolve_public_demo_answer(question: str, document: str) -> str | None:
@@ -28,19 +28,19 @@ def resolve_public_demo_answer(question: str, document: str) -> str | None:
     if not query or not entries:
         return None
 
-    # Broad "What does Tayoca do?" is answered by combining TWO published
+    # Broad "What does Sample do?" is answered by combining TWO published
     # FAQ entries rather than selecting an arbitrary 800-character chunk.
     if query in {
-        "what does tayoca do",
-        "what does tayoca actually do",
-        "what do you do at tayoca",
-        "tell me what tayoca does",
-        "what is tayoca about",
+        "what does sample do",
+        "what does sample actually do",
+        "what do you do at sample",
+        "tell me what sample does",
+        "what is sample about",
     }:
-        overview = entries.get("what is tayoca")
-        services = entries.get("what services does tayoca provide")
+        overview = entries.get("what is sample")
+        services = entries.get("what services does sample provide")
         if overview and services:
-            return _format_answer(f"Tayoca: {overview}\n\nServices: {services}")
+            return _format_answer(f"Sample: {overview}\n\nServices: {services}")
         return None
 
     exact = entries.get(query)

@@ -84,13 +84,13 @@ def test_mcp_lists_tools_and_returns_public_knowledge():
             "trigger_workflow", "save_memory",
         }
         result = post(client, rpc("search_knowledge", {
-            "query": "What does Tayoca do?", "knowledge_base": "tayoca",
+            "query": "What does Sample do?", "knowledge_base": "sample",
         }))
         assert result.status_code == 200, result.text[:500]
-        assert "tayoca:public-knowledge" in result.text
+        assert "sample:public-knowledge" in result.text
         assert "mcp_read_token" not in result.text
         document = post(client, rpc("get_source_metadata", {
-            "source_id": "tayoca:public-knowledge",
+            "source_id": "sample:public-knowledge",
         }))
         assert document.status_code == 200
         assert "bundled-public-document" in document.text

@@ -1,4 +1,4 @@
-# RAG Demo: Local-first knowledge base POC
+# RAG System: Local-first knowledge retrieval
 
 FastAPI ingestion and retrieval backend with explicit knowledge base selection, local SQLite
 persistence, text/PDF/Word/image extraction, opt-in OCR, and configurable read-only Google Drive
@@ -171,13 +171,13 @@ For real knowledge use managed persistent vectors, authentication, and a separat
 background ingestion process before enabling remote writes or private content.
 Local SQLite/CLI workflows remain available with `RAG_DEMO_MODE=false`.
 
-## Bundled public Tayoca knowledge and Telegram
+## Bundled synthetic knowledge and Telegram
 
-The repository now contains `knowledge/tayoca_public_demo_knowledge.md`, a
-public-only sample package. In Vercel demo mode the default knowledge base automatically switches to `tayoca`.
+The repository now contains `knowledge/sample_knowledge.md`, a
+fictional sample package containing no real personal or business data. In Vercel demo mode the default knowledge base automatically switches to `sample`.
 When `RAG_DEMO_MODE=true`, the application indexes the Markdown document into
 **ephemeral memory at cold start**. There is no Notion dependency and no private
-knowledge access. The `tayoca` namespace is available through `/v1/search`.
+knowledge access. The `sample` namespace is available through `/v1/search`.
 
 ### Telegram integration contract
 
@@ -205,7 +205,7 @@ After both Vercel values are set, production is redeployed, and your local
 environment is configured, run:
 
 ```bash
-python scripts/register_telegram_webhook.py deployment.example.invalid
+python scripts/register_telegram_webhook.py https://rag-system.example.invalid
 ```
 
 The script drops any pending messages on registration to prevent replay of old
@@ -224,13 +224,11 @@ with persistent state and rate limits before broader use.
 
 ### Cloud-only Telegram activation (no local commands)
 
-On the deployed Vercel production app, setting `RAG_TELEGRAM_BOT_TOKEN` and
-`RAG_TELEGRAM_CHAT_ID` and redeploying is sufficient. On production function
+On the deployed Vercel production app, setting `RAG_TELEGRAM_BOT_TOKEN`, `RAG_TELEGRAM_CHAT_ID`, and a configured or Vercel-provided production origin enables registration after redeployment. On production function
 startup the app calls Telegram `setWebhook` over HTTPS using its server-side bot
 credential and a derived, authenticated secret header. No Mac setup is needed.
-Registration is disabled for preview and local environments. The optional
-`RAG_TELEGRAM_WEBHOOK_ORIGIN` changes the production callback origin (default:
-`deployment.example.invalid`), and `RAG_TELEGRAM_AUTO_REGISTER=false`
+Registration is disabled for preview and local environments. Set `RAG_TELEGRAM_WEBHOOK_ORIGIN` to the deployment's HTTPS origin, or use Vercel's
+production deployment URL. `RAG_TELEGRAM_AUTO_REGISTER=false`
 disables automatic registration. Only production can auto-register; otherwise
 use the existing manual registration script.
 
@@ -245,7 +243,7 @@ persistent Telegram update deduplication or guaranteed processing.
 
 Registration occurs as a FastAPI response background task after the first
 production `GET /` request to avoid blocking FastAPI startup. Production-only
-registration uses the bot token already held in Vercel and the same fixed HTTPS
+registration uses the bot token already held in Vercel and the configured HTTPS
 webhook URL. On each new serverless instance, the first root request can repeat
 this idempotent registration. Trigger `GET /` once after a deployment and review
 Vercel runtime logs for registration success before treating the bot as operational.
@@ -284,7 +282,7 @@ tokens in conversation or commit them to Git.
 Example client connection:
 
 ```text
-Endpoint: deployment.example.invalid/mcp
+Endpoint: https://rag-system.example.invalid/mcp
 Transport: Streamable HTTP
 Authentication: Bearer
 Token: <configured RAG_MCP_READ_TOKEN>
@@ -294,7 +292,7 @@ Token: <configured RAG_MCP_READ_TOKEN>
 
 | Tool | Permission | Notes |
 |---|---|---|
-| `list_knowledge_bases` | read | Public demo lists only `tayoca` |
+| `list_knowledge_bases` | read | Public demo lists only `sample` |
 | `search_knowledge` | read | Relevant chunks with scores and provenance |
 | `ask_knowledge` | read | Returns disabled when no LLM is configured |
 | `get_document` | read | Bundled public or authorized registered document |

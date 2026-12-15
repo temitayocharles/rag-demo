@@ -21,7 +21,7 @@ def test_webhook_is_disabled_until_configured():
 def test_invalid_secret_rejected_without_sending():
     settings = Settings(
         _env_file=None, store_backend="memory", telegram_bot_token="123:example",
-        telegram_chat_id="789", default_knowledge_base="tayoca"
+        telegram_chat_id="789", default_knowledge_base="sample"
     )
     with TestClient(create_app(settings)) as client:
         assert client.post("/integrations/telegram/webhook", json={"message": {
@@ -32,7 +32,7 @@ def test_invalid_secret_rejected_without_sending():
 def test_only_allowed_chat_gets_reply():
     settings = Settings(
         _env_file=None, store_backend="memory", telegram_bot_token="123:example",
-        telegram_chat_id="789", default_knowledge_base="tayoca"
+        telegram_chat_id="789", default_knowledge_base="sample"
     )
     with TestClient(create_app(settings)) as client:
         unauthorized = client.post(
@@ -50,7 +50,7 @@ def test_only_allowed_chat_gets_reply():
         assert allowed.status_code == 200
         assert allowed.json()["method"] == "sendMessage"
         assert allowed.json()["chat_id"] == "789"
-        assert "Tayoca knowledge bot" in allowed.json()["text"]
+        assert "Sample knowledge bot" in allowed.json()["text"]
 
 
 def test_demo_uses_public_knowledge():
@@ -59,12 +59,12 @@ def test_demo_uses_public_knowledge():
     )
     with TestClient(create_app(settings)) as client:
         hits = client.post("/v1/search", json={
-            "knowledge_base": "tayoca", "query": "Who founded Tayoca?"
+            "knowledge_base": "sample", "query": "What is Sample?"
         })
         assert hits.status_code == 200
         assert len(hits.json()["hits"]) > 0
         all_text = " ".join(hit["chunk"]["text"] for hit in hits.json()["hits"])
-        assert "Tayoca" in all_text
+        assert "Sample" in all_text
 
 
 def test_cloud_webhook_registration_uses_token_without_exposing_it(monkeypatch):
@@ -90,12 +90,13 @@ def test_cloud_webhook_registration_uses_token_without_exposing_it(monkeypatch):
 
     monkeypatch.setattr("rag_demo.telegram.httpx.AsyncClient", client_factory)
     settings = Settings(
-        _env_file=None, telegram_bot_token="123:fake", telegram_chat_id="789"
+        _env_file=None, telegram_bot_token="123:fake", telegram_chat_id="789",
+        telegram_webhook_origin="https://rag-system.example.invalid",
     )
     assert asyncio.run(register_cloud_webhook(settings))
     assert sent["url"] == "https://api.telegram.org/bot123:fake/setWebhook"
     assert sent["payload"]["url"] == (
-        "deployment.example.invalid/integrations/telegram/webhook"
+        "https://rag-system.example.invalid/integrations/telegram/webhook"
     )
     assert sent["payload"]["secret_token"] == webhook_secret("123:fake")
     assert sent["payload"]["drop_pending_updates"] is False
@@ -144,7 +145,7 @@ def test_existing_webhook_skips_repeated_registration(monkeypatch):
             return httpx.Response(200, json={
                 "ok": True,
                 "result": {
-                    "url": "deployment.example.invalid/integrations/telegram/webhook"
+                    "url": "https://rag-system.example.invalid/integrations/telegram/webhook"
                 },
             })
         return httpx.Response(200, json={"ok": True, "result": True})
@@ -156,7 +157,8 @@ def test_existing_webhook_skips_repeated_registration(monkeypatch):
 
     monkeypatch.setattr("rag_demo.telegram.httpx.AsyncClient", client_factory)
     settings = Settings(
-        _env_file=None, telegram_bot_token="123:fake", telegram_chat_id="789"
+        _env_file=None, telegram_bot_token="123:fake", telegram_chat_id="789",
+        telegram_webhook_origin="https://rag-system.example.invalid",
     )
     assert asyncio.run(register_cloud_webhook(settings))
     assert calls == ["getWebhookInfo"]
@@ -178,7 +180,7 @@ def test_telegram_default_answer_is_grounded_not_a_source_dump():
         telegram_bot_token="123:example", telegram_chat_id="789",
     )
     with TestClient(create_app(settings)) as client:
-        for query in ("What does Tayoca do?", "/ask What does Tayoca do?"):
+        for query in ("What does Sample do?", "/ask What does Sample do?"):
             response = client.post(
                 "/integrations/telegram/webhook",
                 headers={"X-Telegram-Bot-Api-Secret-Token": webhook_secret("123:example")},
@@ -188,10 +190,10 @@ def test_telegram_default_answer_is_grounded_not_a_source_dump():
             data = response.json()
             assert data["method"] == "sendMessage"
             assert data["chat_id"] == "789"
-            assert "engineering-led technology company" in data["text"]
-            assert "Cloud cost and FinOps" in data["text"]
-            assert "Source: deployment.example.invalid/" in data["text"]
-            assert "Operator Brief" not in data["text"]
+            assert "fictional engineering support service" in data["text"]
+            assert "knowledge management" in data["text"]
+            assert "Source: bundled synthetic sample knowledge" in data["text"]
+            assert "technical briefing" not in data["text"]
             assert len(data["text"]) < 750
 
 
@@ -202,10 +204,10 @@ def test_telegram_public_faq_and_unknown_question_fail_closed():
     )
     with TestClient(create_app(settings)) as client:
         for query, expected in (
-            ("What is Sivanta?", "conversation-led commerce automation"),
-            ("What services does Tayoca provide?", "reliability and DevSecOps"),
-            ("What is the Operator Brief?", "recurring briefing"),
-            ("How can I contact Tayoca?", "privacy@example.invalid"),
+            ("What is the service portal?", "records support requests"),
+            ("What services does Sample provide?", "application reliability"),
+            ("What is the technical briefing?", "recurring briefing"),
+            ("How can I contact Sample?", "no actual contact information"),
         ):
             response = client.post(
                 "/integrations/telegram/webhook",
@@ -224,7 +226,7 @@ def test_telegram_public_faq_and_unknown_question_fail_closed():
         )
         assert unknown.status_code == 200
         assert "couldn't find a reliable answer" in unknown.json()["text"]
-        assert "Operator Brief" not in unknown.json()["text"]
+        assert "technical briefing" not in unknown.json()["text"]
 
 
 def test_telegram_explicit_search_preserves_source_excerpts():
@@ -237,7 +239,7 @@ def test_telegram_explicit_search_preserves_source_excerpts():
             "/integrations/telegram/webhook",
             headers={"X-Telegram-Bot-Api-Secret-Token": webhook_secret("123:example")},
             json={"update_id": 4, "message": {
-                "chat": {"id": 789}, "text": "/search What does Tayoca do?"
+                "chat": {"id": 789}, "text": "/search What does Sample do?"
             }},
         )
         assert response.status_code == 200

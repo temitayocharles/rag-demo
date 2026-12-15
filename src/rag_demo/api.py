@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     if settings.demo_mode and settings.default_knowledge_base == "local":
-        settings = settings.model_copy(update={"default_knowledge_base": "tayoca"})
+        settings = settings.model_copy(update={"default_knowledge_base": "sample"})
     knowledge = KnowledgeBases(settings.knowledge_bases_file)
     knowledge.require(settings.default_knowledge_base)
     if settings.embedding_provider == "hash":
@@ -78,28 +78,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             package = (
                 Path(__file__).resolve().parents[2]
                 / "knowledge"
-                / "tayoca_public_demo_knowledge.md"
+                / "sample_knowledge.md"
             )
             app.state.public_demo_knowledge = package.read_text(encoding="utf-8")
             await service.ingest(
                 DocumentIn(
-                    source_id="tayoca:public-knowledge",
+                    source_id="sample:public-knowledge",
                     text=app.state.public_demo_knowledge,
                     metadata={
                         "origin": "bundled-public-document",
                         "filename": package.name,
-                        "source_url": "deployment.example.invalid/",
+                        "source_url": "https://example.invalid/",
+                        "synthetic": True,
                         "safe_to_share": True,
                     },
                 ),
-                "tayoca",
+                "sample",
             )
         app.state.telegram_registration_triggered = False
         async with AsyncExitStack() as stack:
             await stack.enter_async_context(mcp_server.session_manager.run())
             yield
 
-    app = FastAPI(title="RAG Demo API", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="RAG System API", version="0.3.0", lifespan=lifespan)
 
     async def register_after_response() -> None:
         try:
@@ -123,7 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             request.app.state.telegram_registration_triggered = True
             background_tasks.add_task(register_after_response)
         return {
-            "name": "RAG Demo API",
+            "name": "RAG System API",
             "mode": "public-demo" if settings.demo_mode else "local",
             "docs": "/docs",
             "health": "/healthz",

@@ -3,9 +3,9 @@ requires = ["hatchling>=1.25,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "rag-demo"
+name = "rag-system"
 version = "0.3.0"
-description = "Configurable local-first RAG ingestion and retrieval POC"
+description = "Modular local-first retrieval-augmented generation system"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
 dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1",

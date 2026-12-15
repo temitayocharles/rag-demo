@@ -2,11 +2,12 @@
 import hashlib
 import hmac
 import logging
+import os
 from typing import Any
 
 import httpx
 
-from rag_demo.config import Settings
+from rag_demo.config import Settings, validate_api_url
 from rag_demo.demo_faq import resolve_public_demo_answer
 from rag_demo.generator import OpenAICompatibleGenerator
 from rag_demo.service import RagService
@@ -41,7 +42,16 @@ async def register_cloud_webhook(settings: Settings) -> bool:
     """
     if not telegram_ready(settings):
         return False
-    webhook_url = settings.telegram_webhook_origin.rstrip("/")
+    origin = settings.telegram_webhook_origin
+    if not origin and os.environ.get("VERCEL_ENV") == "production":
+        host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+        if host:
+            origin = f"https://{host}"
+    if not origin:
+        logger.warning("Telegram webhook origin is not configured")
+        return False
+    validate_api_url(origin, "RAG_TELEGRAM_WEBHOOK_ORIGIN")
+    webhook_url = origin.rstrip("/")
     webhook_url += "/integrations/telegram/webhook"
     async with httpx.AsyncClient(timeout=20.0) as client:
         endpoint = f"https://api.telegram.org/bot{settings.telegram_bot_token}"
@@ -107,8 +117,8 @@ async def process_update(
     command = text.split(maxsplit=1)[0].split("@")[0].lower()
     if command in {"/start", "/help"}:
         reply = (
-            "Tayoca knowledge bot (public demo).\n"
-            "Ask about Tayoca, its services, Sivanta, publications or community work.\n"
+            "Sample knowledge bot (public demo).\n"
+            "Ask about the fictional sample service, its support portal or technical briefing.\n"
             "Commands: /search question, /ask question, /help.\n"
             "Without an LLM, replies are retrieved source excerpts, not AI-written answers."
         )
